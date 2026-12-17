@@ -10,9 +10,16 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1a12; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
   #stage { position: fixed; inset: 0; touch-action: none; cursor: none; user-select: none; }
   #lean { position: absolute; inset: -2%; transition: transform .35s ease-out; will-change: transform; }
-  #lean picture, #lean img { width: 100%; height: 100%; display: block; }
-  #lean img { object-fit: cover; object-position: center; }
-  #stage.wiping #lean img { animation: sway .55s ease-in-out infinite alternate; }
+  #lean .pose {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    object-fit: cover; object-position: center; opacity: 0; transition: opacity .28s ease;
+  }
+  #lean .pose.active { opacity: 1; }
+  #stage.wiping #lean .pose.active { animation: sway .55s ease-in-out infinite alternate; }
+  @media (max-aspect-ratio: 3/4) {
+    #stage { background: radial-gradient(circle at 50% 38%, #6b4429, #2b1a12 72%); }
+    #lean .pose { object-fit: contain; }
+  }
   @keyframes sway { from { transform: translate(-4px, 2px) rotate(-.18deg); } to { transform: translate(4px, -3px) rotate(.18deg); } }
   #fog { position: absolute; inset: 0; width: 100%; height: 100%; }
   .bubble {
@@ -67,16 +74,15 @@
 <body>
 <main id="stage" aria-label="美女擦玻璃互动小程序">
   <div id="lean">
-    <picture>
-      <source media="(max-aspect-ratio: 3/4)" srcset="maid-portrait.webp">
-      <img src="maid-wide.webp" alt="女仆装美女戴着白手套在玻璃另一边擦玻璃">
-    </picture>
+    <img class="pose" data-pose="high" src="maid-high.webp" alt="">
+    <img class="pose active" data-pose="mid" src="maid-wide.webp" alt="女仆装美女戴着白手套在玻璃另一边擦玻璃">
+    <img class="pose" data-pose="low" src="maid-low.webp" alt="">
   </div>
   <canvas id="fog"></canvas>
   <div class="bubble" id="speech">主人，你擦这边，我擦那边～</div>
   <div class="badge">女仆咖啡馆</div>
   <div id="progress">干净度 0%</div>
-  <div id="hint">按住滑动擦玻璃，她在另一边陪你擦</div>
+  <div id="hint">按住滑动擦玻璃，她的手会在另一边跟着你擦</div>
   <div id="tool" aria-hidden="true"><div class="cloth"></div></div>
   <nav id="controls" aria-label="工具">
     <button type="button" data-tool="cloth" aria-pressed="true">抹布</button>
@@ -97,6 +103,8 @@
   const progressEl = document.getElementById('progress');
   const hint = document.getElementById('hint');
   const toolEl = document.getElementById('tool');
+  const poses = document.querySelectorAll('.pose');
+  let currentPose = 'mid';
   const radii = { cloth: 58, sponge: 44, squeegee: 76 };
   let tool = 'cloth';
   let wiping = false;
@@ -225,12 +233,21 @@
     } catch (_) {}
   }
 
+  function setPose(y) {
+    const ratio = y / innerHeight;
+    const next = ratio < .38 ? 'high' : ratio > .62 ? 'low' : 'mid';
+    if (next === currentPose) return;
+    currentPose = next;
+    poses.forEach(img => img.classList.toggle('active', img.dataset.pose === next));
+  }
+
   function moveTool(x, y) {
     toolEl.style.left = x + 'px';
     toolEl.style.top = y + 'px';
+    setPose(y);
     const nx = x / innerWidth - .5;
     const ny = y / innerHeight - .5;
-    lean.style.transform = `translate(${nx * 14}px, ${ny * 9}px) rotate(${nx * .7}deg)`;
+    lean.style.transform = `translate(${nx * 18}px, ${ny * 10}px) rotate(${nx * .7}deg)`;
   }
 
   stage.addEventListener('pointerdown', e => {
