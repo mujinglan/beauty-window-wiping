@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>美女擦玻璃 · 女仆咖啡馆</title>
+<meta name="description" content="你在玻璃这边擦，她戴着白手套在玻璃另一边擦。擦开水雾，看看她。">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b1a12; font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  #stage { position: fixed; inset: 0; touch-action: none; cursor: none; user-select: none; }
+  #lean { position: absolute; inset: -2%; transition: transform .35s ease-out; will-change: transform; }
+  #lean picture, #lean img { width: 100%; height: 100%; display: block; }
+  #lean img { object-fit: cover; object-position: center; }
+  #stage.wiping #lean img { animation: sway .55s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: translate(-4px, 2px) rotate(-.18deg); } to { transform: translate(4px, -3px) rotate(.18deg); } }
+  #fog { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bubble {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); left: 14px; max-width: min(340px, 68vw);
+    background: rgba(255, 250, 242, .96); color: #7a2d1d; border-radius: 18px; padding: 12px 16px;
+    font-size: clamp(16px, 2.4vw, 22px); font-weight: 700; line-height: 1.45; box-shadow: 0 8px 28px rgba(0,0,0,.28);
+    pointer-events: none;
+  }
+  .bubble::after { content: ""; position: absolute; left: 44px; bottom: -9px; border: 10px solid transparent; border-top-color: rgba(255,250,242,.96); border-bottom: 0; }
+  .badge {
+    position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px; background: rgba(74, 42, 24, .92);
+    color: #ffe9c9; padding: 8px 14px; border-radius: 10px; font-weight: 800; letter-spacing: .12em; pointer-events: none;
+  }
+  #progress {
+    position: absolute; right: 14px; top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+    background: rgba(255,250,242,.92); color: #7a2d1d; border-radius: 999px; padding: 6px 12px; font-weight: 800; pointer-events: none;
+  }
+  #hint {
+    position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); white-space: nowrap;
+    background: rgba(43,26,18,.72); color: #fff4e3; padding: 8px 16px; border-radius: 999px; font-size: 15px; pointer-events: none;
+    transition: opacity .4s;
+  }
+  #controls {
+    position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: min(720px, 96vw);
+  }
+  #controls button {
+    border: 0; border-radius: 999px; padding: 11px 18px; font-size: 16px; font-weight: 800; cursor: pointer;
+    background: rgba(255,250,242,.94); color: #6b341f; box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+  #controls button[aria-pressed="true"] { background: #8a4b26; color: #fff4e3; }
+  #tool {
+    position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; pointer-events: none; z-index: 5;
+    filter: drop-shadow(0 8px 10px rgba(0,0,0,.35)); transition: opacity .2s;
+  }
+  #tool .cloth {
+    width: 100%; height: 100%; background: radial-gradient(circle at 35% 30%, #7cc4ff, #2f8fe8 55%, #1c67b8);
+    border-radius: 46% 54% 52% 48% / 52% 44% 56% 48%; transform: rotate(-12deg);
+    box-shadow: inset -12px -14px 22px rgba(0,40,90,.35), inset 10px 12px 18px rgba(255,255,255,.35);
+  }
+  #tool.sponge .cloth { border-radius: 18px; background: linear-gradient(145deg, #ffe066, #f4b942); }
+  #tool.squeegee .cloth { height: 34px; margin-top: 29px; border-radius: 8px; background: linear-gradient(#5b3a24, #33200f); box-shadow: 0 10px 0 #9fd8ef; }
+  .heart { position: absolute; z-index: 6; font-size: 30px; pointer-events: none; animation: floatUp 2.4s ease-out forwards; }
+  @keyframes floatUp { to { transform: translateY(-180px) rotate(18deg); opacity: 0; } }
+  @media (max-width: 640px) {
+    #hint { bottom: 132px; font-size: 14px; }
+    #controls button { padding: 10px 13px; font-size: 15px; }
+    #tool { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
+  }
+</style>
+</head>
+<body>
+<main id="stage" aria-label="美女擦玻璃互动小程序">
+  <div id="lean">
+    <picture>
+      <source media="(max-aspect-ratio: 3/4)" srcset="maid-portrait.webp">
+      <img src="maid-wide.webp" alt="女仆装美女戴着白手套在玻璃另一边擦玻璃">
+    </picture>
+  </div>
+  <canvas id="fog"></canvas>
+  <div class="bubble" id="speech">主人，你擦这边，我擦那边～</div>
+  <div class="badge">女仆咖啡馆</div>
+  <div id="progress">干净度 0%</div>
+  <div id="hint">按住滑动擦玻璃，她在另一边陪你擦</div>
+  <div id="tool" aria-hidden="true"><div class="cloth"></div></div>
+  <nav id="controls" aria-label="工具">
+    <button type="button" data-tool="cloth" aria-pressed="true">抹布</button>
+    <button type="button" data-tool="sponge" aria-pressed="false">海绵</button>
+    <button type="button" data-tool="squeegee" aria-pressed="false">刮水器</button>
+    <button type="button" id="spray">喷一喷</button>
+    <button type="button" id="breathe">哈口气</button>
+    <button type="button" id="sound" aria-pressed="true">声音开</button>
+  </nav>
+</main>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const lean = document.getElementById('lean');
+  const canvas = document.getElementById('fog');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const speech = document.getElementById('speech');
+  const progressEl = document.getElementById('progress');
+  const hint = document.getElementById('hint');
+  const toolEl = document.getElementById('tool');
+  const radii = { cloth: 58, sponge: 44, squeegee: 76 };
+  let tool = 'cloth';
+  let wiping = false;
+  let last = null;
+  let progress = 0;
+  let celebrated = false;
+  let soundOn = true;
+  let audio = null;
+  let lastSqueak = 0;
+  let lastMeasure = 0;
+
+  function say(text) { speech.textContent = text; }
+
+  function fillFog() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth * dpr);
+    canvas.height = Math.round(innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const g = ctx.createLinearGradient(0, 0, innerWidth, innerHeight);
+    g.addColorStop(0, 'rgba(238,246,248,0.94)');
+    g.addColorStop(.5, 'rgba(226,238,242,0.92)');
+    g.addColorStop(1, 'rgba(240,246,244,0.94)');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, innerWidth, innerHeight);
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * innerWidth;
+      const y = Math.random() * innerHeight;
+      const r = Math.random() * 2.6 + .5;
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,255,255,${.25 + Math.random() * .5})`;
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 46; i++) {
+      const x = Math.random() * innerWidth;
+      const y = Math.random() * innerHeight;
+      const len = 30 + Math.random() * 130;
+      ctx.strokeStyle = 'rgba(255,255,255,.28)';
+      ctx.lineWidth = 1 + Math.random() * 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + (Math.random() - .5) * 8, y + len);
+      ctx.stroke();
+    }
+    progress = 0;
+    celebrated = false;
+    progressEl.textContent = '干净度 0%';
+    hint.style.opacity = '1';
+  }
+
+  function eraseAt(x, y) {
+    const r = radii[tool];
+    const g = ctx.createRadialGradient(x, y, r * .15, x, y, r);
+    g.addColorStop(0, 'rgba(0,0,0,1)');
+    g.addColorStop(.72, 'rgba(0,0,0,.92)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function eraseLine(a, b) {
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(dist / 12));
+    for (let i = 0; i <= steps; i++) {
+      eraseAt(a.x + (b.x - a.x) * i / steps, a.y + (b.y - a.y) * i / steps);
+    }
+  }
+
+  function measure() {
+    const now = performance.now();
+    if (now - lastMeasure < 350) return;
+    lastMeasure = now;
+    const step = 26;
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let clear = 0, total = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const stride = Math.round(step * dpr);
+    for (let y = 0; y < canvas.height; y += stride) {
+      for (let x = 0; x < canvas.width; x += stride) {
+        total++;
+        if (data[(y * canvas.width + x) * 4 + 3] < 70) clear++;
+      }
+    }
+    progress = total ? Math.round(clear / total * 100) : 0;
+    progressEl.textContent = `干净度 ${progress}%`;
+    if (progress > 4) hint.style.opacity = '0';
+    if (progress >= 90 && !celebrated) {
+      celebrated = true;
+      say('擦亮啦！主人辛苦啦，给你比个心～');
+      for (let i = 0; i < 18; i++) {
+        const heart = document.createElement('div');
+        heart.className = 'heart';
+        heart.textContent = '♥';
+        heart.style.left = (8 + Math.random() * 84) + 'vw';
+        heart.style.top = (55 + Math.random() * 30) + 'vh';
+        heart.style.color = ['#ff5f8f', '#ff8fab', '#e63946'][i % 3];
+        stage.appendChild(heart);
+        setTimeout(() => heart.remove(), 2500);
+      }
+    } else if (progress >= 65) say('快擦亮啦，我都看清主人啦～');
+    else if (progress >= 38) say('对对对，就是这里，擦擦擦～');
+    else if (progress >= 14) say('主人擦得好认真，我也加油擦这边～');
+  }
+
+  function squeak() {
+    if (!soundOn) return;
+    const now = performance.now();
+    if (now - lastSqueak < 180) return;
+    lastSqueak = now;
+    try {
+      audio ||= new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1150 + Math.random() * 500, audio.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(760, audio.currentTime + .09);
+      gain.gain.setValueAtTime(.035, audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.0001, audio.currentTime + .1);
+      osc.connect(gain).connect(audio.destination);
+      osc.start();
+      osc.stop(audio.currentTime + .11);
+    } catch (_) {}
+  }
+
+  function moveTool(x, y) {
+    toolEl.style.left = x + 'px';
+    toolEl.style.top = y + 'px';
+    const nx = x / innerWidth - .5;
+    const ny = y / innerHeight - .5;
+    lean.style.transform = `translate(${nx * 14}px, ${ny * 9}px) rotate(${nx * .7}deg)`;
+  }
+
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('#controls')) return;
+    wiping = true;
+    stage.classList.add('wiping');
+    stage.setPointerCapture(e.pointerId);
+    last = { x: e.clientX, y: e.clientY };
+    moveTool(last.x, last.y);
+    eraseAt(last.x, last.y);
+    squeak();
+    measure();
+  });
+  stage.addEventListener('pointermove', e => {
+    moveTool(e.clientX, e.clientY);
+    if (!wiping || !last) return;
+    const point = { x: e.clientX, y: e.clientY };
+    eraseLine(last, point);
+    last = point;
+    squeak();
+    measure();
+  });
+  const stop = () => { wiping = false; last = null; stage.classList.remove('wiping'); measure(); };
+  stage.addEventListener('pointerup', stop);
+  stage.addEventListener('pointercancel', stop);
+
+  document.querySelectorAll('[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tool = btn.dataset.tool;
+      toolEl.className = tool === 'cloth' ? '' : tool;
+      document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      say({ cloth: '抹布软软的，擦这边最舒服～', sponge: '换海绵啦，泡沫要冒出来啦～', squeegee: '刮水器一刮，水痕全跑掉～' }[tool]);
+    });
+  });
+
+  document.getElementById('spray').addEventListener('click', () => {
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 260; i++) {
+      const x = innerWidth * (.25 + Math.random() * .5);
+      const y = innerHeight * (.12 + Math.random() * .55);
+      ctx.beginPath();
+      ctx.fillStyle = `rgba(255,255,255,${.18 + Math.random() * .4})`;
+      ctx.arc(x, y, 1 + Math.random() * 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    say('喷好啦，主人擦这边，我擦那边～');
+    lastMeasure = 0;
+    measure();
+  });
+
+  document.getElementById('breathe').addEventListener('click', () => {
+    fillFog();
+    say('呼——又蒙上雾啦，再陪我擦一次嘛～');
+  });
+
+  const soundBtn = document.getElementById('sound');
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? '声音开' : '声音关';
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+  });
+
+  let resizeTimer;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(fillFog, 220);
+  });
+
+  moveTool(innerWidth * .68, innerHeight * .48);
+  fillFog();
+})();
+</script>
+</body>
+</html>
